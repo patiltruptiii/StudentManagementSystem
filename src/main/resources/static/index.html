@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Management System</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f4f8;
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #263b70;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        input {
+            padding: 10px;
+            margin: 7px;
+            width: 90%;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            padding: 10px 15px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            background: #3155a5;
+            color: white;
+            cursor: pointer;
+        }
+
+        .delete {
+            background: #dc3545;
+        }
+
+        table {
+            width: 100%;
+            margin-top: 25px;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        th {
+            background: #3155a5;
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Student Management System</h1>
+
+    <h2>Add / Update Student</h2>
+
+    <form id="studentForm">
+
+        <input type="text" id="name"
+               placeholder="Enter Student Name" required>
+
+        <input type="email" id="email"
+               placeholder="Enter Email" required>
+
+        <input type="number" id="age"
+               placeholder="Enter Age" required min="1">
+
+        <input type="text" id="course"
+               placeholder="Enter Course" required>
+
+        <button type="submit">Save Student</button>
+        <button type="button" onclick="resetForm()">
+            Clear
+        </button>
+
+    </form>
+
+    <hr>
+
+    <h2>Search Student</h2>
+
+    <input type="number" id="searchId"
+           placeholder="Enter Student ID">
+
+    <button onclick="searchStudent()">Search</button>
+    <button onclick="loadStudents()">Show All</button>
+
+    <h2>Student List</h2>
+
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Age</th>
+            <th>Course</th>
+            <th>Action</th>
+        </tr>
+        </thead>
+
+        <tbody id="studentTable"></tbody>
+    </table>
+
+</div>
+
+<script>
+
+    const API = "http://localhost:8080/students";
+
+    let editId = null;
+
+    // GET ALL STUDENTS
+    async function loadStudents() {
+
+        try {
+            const response = await fetch(API);
+
+            if (!response.ok) {
+                throw new Error("Unable to load students");
+            }
+
+            const students = await response.json();
+
+            displayStudents(students);
+
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    // DISPLAY STUDENTS
+    function displayStudents(students) {
+
+        const table = document.getElementById("studentTable");
+
+        table.innerHTML = "";
+
+        students.forEach(student => {
+
+            table.innerHTML += `
+            <tr>
+                <td>${student.id}</td>
+                <td>${student.name}</td>
+                <td>${student.email}</td>
+                <td>${student.age}</td>
+                <td>${student.course}</td>
+                <td>
+                    <button onclick="editStudent(${student.id})">
+                        Edit
+                    </button>
+
+                    <button class="delete"
+                        onclick="deleteStudent(${student.id})">
+                        Delete
+                    </button>
+                </td>
+            </tr>
+        `;
+        });
+    }
+
+    // ADD AND UPDATE STUDENT
+    document.getElementById("studentForm")
+        .addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const student = {
+                name: document.getElementById("name").value,
+                email: document.getElementById("email").value,
+                age: Number(document.getElementById("age").value),
+                course: document.getElementById("course").value
+            };
+
+            try {
+
+                const url = editId ? `${API}/${editId}` : API;
+                const method = editId ? "PUT" : "POST";
+
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(student)
+                });
+
+                if (!response.ok) {
+                    throw new Error("Unable to save student");
+                }
+
+                alert(editId ? "Student Updated!" : "Student Added!");
+
+                resetForm();
+                loadStudents();
+
+            } catch (error) {
+                alert(error.message);
+            }
+
+        });
+
+    // EDIT STUDENT
+    async function editStudent(id) {
+
+        try {
+            const response = await fetch(`${API}/${id}`);
+
+            if (!response.ok) {
+                throw new Error("Student not found");
+            }
+
+            const student = await response.json();
+
+            document.getElementById("name").value = student.name;
+            document.getElementById("email").value = student.email;
+            document.getElementById("age").value = student.age;
+            document.getElementById("course").value = student.course;
+
+            editId = id;
+
+            window.scrollTo(0, 0);
+
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    // DELETE STUDENT
+    async function deleteStudent(id) {
+
+        if (!confirm("Are you sure you want to delete?")) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API}/${id}`, {
+                method: "DELETE"
+            });
+
+            if (!response.ok) {
+                throw new Error("Unable to delete student");
+            }
+
+            alert("Student Deleted Successfully!");
+
+            loadStudents();
+
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    // SEARCH STUDENT
+    async function searchStudent() {
+
+        const id = document.getElementById("searchId").value;
+
+        if (!id) {
+            alert("Please enter Student ID");
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API}/${id}`);
+
+            if (!response.ok) {
+                throw new Error("Student not found");
+            }
+
+            const student = await response.json();
+
+            displayStudents([student]);
+
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    // CLEAR FORM
+    function resetForm() {
+
+        document.getElementById("studentForm").reset();
+
+        editId = null;
+    }
+
+    // LOAD STUDENTS WHEN PAGE OPENS
+    loadStudents();
+
+</script>
+
+</body>
+</html>
